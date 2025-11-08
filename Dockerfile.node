@@ -1,0 +1,37 @@
+# Production Dockerfile for pre-built Codex binary
+# Place your compiled 'codexd' binary in the same directory before building
+
+FROM ubuntu:22.04
+
+# Install only runtime dependencies
+RUN apt-get update && apt-get install -y \
+    libssl3 \
+    zlib1g \
+    ca-certificates \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create non-root user
+RUN useradd -m -u 1000 -s /bin/bash codex
+
+WORKDIR /app
+
+# Copy pre-built binary
+COPY codexd /app/
+COPY api /app/api/
+
+# Set permissions
+RUN chmod +x /app/codexd && chown -R codex:codex /app
+
+USER codex
+
+EXPOSE 8080 9000
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD curl -f http://localhost:8080/health || exit 1
+
+ENV HTTP_PORT=8080
+ENV P2P_PORT=9000
+ENV MINING_DIFFICULTY=2
+
+CMD ["./codexd"]
